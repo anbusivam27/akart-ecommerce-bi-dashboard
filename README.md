@@ -1,6 +1,6 @@
 AKart — Multi-Brand E-Commerce Sales Intelligence Dashboard
 
-Live Interactive Dashboard:   akart-ecommerce.html
+Live Interactive Dashboard:   index.html
 
 An end-to-end Business Intelligence and Data Analytics portfolio project evaluating multi-brand e-commerce performance across 100 sales transactions, 20 flagship products, 9 international brands, and 7 Indian metro cities in Indian Rupees (₹).
 
