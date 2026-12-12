@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AKart - Multi-Brand E-Commerce Sales Intelligence Dashboard · Power BI Desktop</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif'] },
+          colors: {
+            pbiCanvas: '#0F100E',
+            pbiVisual: '#1A1B18',
+            pbiVisualHover: '#22241F',
+            pbiBorder: '#2D3029',
+            pbiLime: '#D9EB98',
+            pbiSage: '#94C973',
+            pbiBlue: '#7CB5EC',
+            pbiTeal: '#4A90A4',
+            pbiGold: '#F2C811',
+            pbiMuted: '#92968D'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: #0F100E;
+      color: #F3F4F0;
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #141513; }
+    ::-webkit-scrollbar-thumb { background: #33362F; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #D9EB98; }
+
+    /* Power BI Visual Container */
+    .pbi-card {
+      background: linear-gradient(180deg, #1D1F1B 0%, #161714 100%);
+      border: 1px solid #2D3029;
+      border-radius: 10px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .pbi-card:hover {
+      border-color: #4E5447;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(217, 235, 152, 0.08);
+    }
+
+    /* Power BI Visual Header Action Icons */
+    .pbi-vis-actions {
+      opacity: 0.45;
+      transition: opacity 0.15s ease;
+    }
+    .pbi-card:hover .pbi-vis-actions {
+      opacity: 1;
+    }
+
+    /* Interactive Chart Hover Tooltip */
+    #chartTooltip {
+      pointer-events: none;
+      transition: opacity 0.1s ease, transform 0.1s ease;
+    }
+    .pbi-card:hover {
+      border-color: #464A40;
+    }
+
+    /* Power BI Slicer Checkbox */
+    .pbi-slicer-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 3.5px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12.5px;
+      color: #B4B8AF;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .pbi-slicer-item:hover {
+      background-color: #242621;
+      color: #FFFFFF;
+    }
+    .pbi-slicer-item.active {
+      color: #FFFFFF;
+      font-weight: 500;
+    }
+    .pbi-checkbox {
+      width: 14px;
+      height: 14px;
+      border: 1.5px solid #6E7268;
+      border-radius: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: #131412;
+      transition: all 0.12s ease;
+    }
+    .pbi-slicer-item.active .pbi-checkbox {
+      background: #D9EB98;
+      border-color: #D9EB98;
+      color: #0F100E;
+    }
+
+    /* Power BI Bottom Page Tab */
+    .pbi-tab {
+      position: relative;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #4B5563;
+      background: #F3F4F6;
+      border-right: 1px solid #D1D5DB;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+      white-space: nowrap;
+    }
+    .pbi-tab:hover {
+      background: #E5E7EB;
+      color: #111827;
+    }
+    .pbi-tab.active {
+      background: #FFFFFF;
+      color: #111827;
+      font-weight: 600;
+    }
+    .pbi-tab.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 3px;
+      background: #107C41;
+    }
+
+    .product-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col select-none">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-12 right-5 z-50 hidden items-center gap-2 bg-[#1F211D] border border-pbiLime/60 text-white px-3.5 py-2 rounded-md shadow-2xl text-xs">
+    <span class="w-2 h-2 rounded-full bg-pbiLime"></span>
+    <span id="toastText">Filter applied</span>
+  </div>
+
+  <!-- Floating Power BI Interactive Chart Tooltip -->
+  <div id="chartTooltip" class="fixed z-50 hidden bg-[#121311]/95 backdrop-blur-md border border-pbiLime/50 rounded-lg px-3 py-2 shadow-2xl text-xs text-white">
+    <div id="ttTitle" class="font-semibold text-pbiLime mb-0.5"></div>
+    <div id="ttBody" class="text-[11px] text-gray-200 space-y-0.5"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. POWER BI DESKTOP TOP TITLE BAR                                     -->
+  <!-- ===================================================================== -->
+  <div class="bg-[#181917] border-b border-[#2D3029] px-3 py-1 flex items-center justify-between gap-3 text-xs text-gray-300">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-5 h-5 rounded bg-pbiGold text-black flex items-center justify-center font-extrabold text-[10px] shrink-0">BI</div>
+      <button onclick="resetAllFilters()" title="Reset Slicers" class="hover:bg-white/10 p-1 rounded cursor-pointer">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+      </button>
+      <span class="truncate font-medium text-[#F3F4F6]">AKart - Multi-Brand E-Commerce Sales Intelligence.pbix · Power BI Desktop</span>
+    </div>
+
+    <!-- Global Search Box -->
+    <div class="hidden md:flex items-center w-64 lg:w-80 relative">
+      <svg class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+      <input id="pbiSearchInput" type="text" placeholder="Search brands, models, cities..." class="w-full bg-[#2B2B2B] border border-[#3E3E3E] focus:border-pbiGold focus:outline-none rounded text-xs text-white pl-8 pr-6 py-0.5 placeholder-gray-400" />
+      <button id="pbiClearSearch" class="hidden absolute right-2 text-gray-400 hover:text-white text-[11px] cursor-pointer">✕</button>
+    </div>
+
+    <!-- Right Workspace Status -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <span id="activeFilterBadge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#2B2B2B] text-[11px] text-pbiLime border border-[#3D3D3D]">
+        100 / 100 Rows
+      </span>
+      <div class="w-6 h-6 rounded-full bg-pbiGold text-black font-bold text-[10px] flex items-center justify-center">AK</div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. COMPACT POWER BI RIBBON BAR                                        -->
+  <!-- ===================================================================== -->
+  <div class="bg-[#F8F9FA] text-[#1F2937] border-b border-[#D1D5DB] px-3 py-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button onclick="openDeliverablesModal()" class="px-2.5 py-0.5 rounded bg-[#107C41] text-white font-semibold cursor-pointer mr-1">File</button>
+      <span class="font-semibold text-[#111827] border-b-2 border-[#107C41] px-1.5 py-0.5 mr-2">Home</span>
+
+      <button onclick="resetAllFilters()" class="flex items-center gap-1 px-2 py-1 rounded hover:bg-gray-200 font-medium text-gray-800 cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span>Refresh</span>
+      </button>
+    </div>
+
+    <button id="toggleSlicersMobile" class="lg:hidden px-2.5 py-1 rounded bg-gray-800 text-white font-medium cursor-pointer">
+      Filters &amp; Slicers
+    </button>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. MAIN POWER BI WORKSPACE (Left View Rail + Slicer Pane + Canvas)    -->
+  <!-- ===================================================================== -->
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- Far-Left Power BI View Switcher Rail (Report / Data / Model icons) -->
+    <div class="hidden sm:flex flex-col items-center gap-4 w-10 bg-[#F3F4F6] border-r border-[#D1D5DB] py-3 text-gray-600 shrink-0">
+      <button onclick="switchPbiPage('overview')" title="Report View" class="p-1.5 rounded bg-white shadow-xs text-[#107C41] border-l-2 border-[#107C41] cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="8" y1="17" x2="8" y2="11"/><line x1="12" y1="17" x2="12" y2="7"/><line x1="16" y1="17" x2="16" y2="13"/></svg>
+      </button>
+      <button onclick="switchPbiPage('sales')" title="Table / Data View (100 Records)" class="p-1.5 rounded hover:bg-gray-200 cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
+      </button>
+      <button onclick="switchPbiPage('brands')" title="Star Schema & DAX Model" class="p-1.5 rounded hover:bg-gray-200 cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="7" height="6" rx="1"/><rect x="15" y="3" width="7" height="6" rx="1"/><rect x="8.5" y="15" width="7" height="6" rx="1"/><path d="M5.5 9v3h13V9M12 12v3"/></svg>
+      </button>
+    </div>
+
+    <!-- LEFT SLICER PANE ("Filters & Slicers" matching reference Power BI visual) -->
+    <aside id="pbiSlicerPane" class="hidden lg:flex flex-col justify-between w-60 lg:w-56 fixed lg:static inset-y-0 left-0 z-40 lg:z-auto bg-[#131412] border-r border-pbiBorder p-2.5 overflow-y-auto shrink-0 gap-2 shadow-2xl lg:shadow-none">
+      <div class="flex items-center justify-between pb-1 border-b border-pbiBorder shrink-0">
+        <span class="text-xs font-semibold tracking-wide text-white">Filters &amp; Slicers</span>
+        <div class="flex items-center gap-2">
+          <button onclick="resetAllFilters()" title="Clear all slicers" class="text-[11px] text-pbiMuted hover:text-pbiLime cursor-pointer">Clear</button>
+          <button onclick="document.getElementById('pbiSlicerPane').classList.add('hidden')" class="lg:hidden text-xs text-pbiMuted hover:text-white cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <!-- Slicer 1: Brand -->
+      <div class="pbi-card p-2.5 flex-1 flex flex-col justify-between min-h-0">
+        <div class="flex items-center justify-between mb-1 shrink-0">
+          <span class="text-xs font-semibold text-white">Brand</span>
+          <button onclick="setFilter('brand', 'All')" title="Reset Brand" class="text-[10px] text-pbiMuted hover:text-pbiLime cursor-pointer">↺</button>
+        </div>
+        <div id="slicerBrandList" class="space-y-0.5 overflow-y-auto"></div>
+      </div>
+
+      <!-- Slicer 2: Category -->
+      <div class="pbi-card p-2.5 flex-1 flex flex-col justify-between min-h-0">
+        <div class="flex items-center justify-between mb-1 shrink-0">
+          <span class="text-xs font-semibold text-white">Category</span>
+          <button onclick="setFilter('category', 'All')" title="Reset Category" class="text-[10px] text-pbiMuted hover:text-pbiLime cursor-pointer">↺</button>
+        </div>
+        <div id="slicerCategoryList" class="space-y-0.5 overflow-y-auto"></div>
+      </div>
+
+      <!-- Slicer 3: City -->
+      <div class="pbi-card p-2.5 flex-1 flex flex-col justify-between min-h-0">
+        <div class="flex items-center justify-between mb-1 shrink-0">
+          <span class="text-xs font-semibold text-white">City</span>
+          <button onclick="setFilter('city', 'All')" title="Reset City" class="text-[10px] text-pbiMuted hover:text-pbiLime cursor-pointer">↺</button>
+        </div>
+        <div id="slicerCityList" class="space-y-0.5 overflow-y-auto"></div>
+      </div>
+
+      <!-- Slicer 4: Order Status -->
+      <div class="pbi-card p-2.5 shrink-0">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-semibold text-white">Order Status</span>
+          <button onclick="setFilter('status', 'All')" title="Reset Status" class="text-[10px] text-pbiMuted hover:text-pbiLime cursor-pointer">↺</button>
+        </div>
+        <div id="slicerStatusList" class="space-y-0.5"></div>
+      </div>
+    </aside>
+
+    <!-- DARK POWER BI REPORT CANVAS (#0F100E) -->
+    <main class="flex-1 bg-pbiCanvas p-2.5 overflow-y-auto flex flex-col gap-2.5">
+
+      <!-- Clean Report Header inside Canvas -->
+      <div class="pbi-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-pbiLime text-pbiCanvas font-bold text-xs">AKart</span>
+          <h1 class="text-sm sm:text-base font-semibold text-white tracking-tight">
+            Multi-Brand E-Commerce Sales Intelligence Dashboard
+          </h1>
+        </div>
+        <div id="activeBreadcrumbs" class="text-[11px] text-pbiMuted bg-[#121311] px-2.5 py-0.5 rounded border border-pbiBorder">
+          <span>Scope: <strong class="text-white">All Brands · Pan-India · INR (₹)</strong></span>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- PAGE 1: EXECUTIVE OVERVIEW                                        -->
+      <!-- ================================================================= -->
+      <div id="page-overview" class="pbi-page flex-1 flex flex-col gap-2.5 min-h-0">
+
+        <!-- ROW 1: 8 KEY BUSINESS KPI CARDS -->
+        <div id="kpiRow8" class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5 shrink-0"></div>
+
+        <!-- ROW 2: COMBO COLUMN+LINE CHART (Left 8 Cols) + CATEGORY DONUT (Right 4 Cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 flex-1 min-h-[210px]">
+          <!-- Revenue & Profit Trend (Clustered Column + Line Combo Chart) -->
+          <div class="pbi-card p-3 lg:col-span-8 flex flex-col justify-between h-full">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1 shrink-0">
+              <h2 class="text-xs sm:text-sm font-semibold text-white">Revenue &amp; Profit Trend</h2>
+              <div class="flex items-center gap-3 text-[11px]">
+                <span class="flex items-center gap-1.5 text-white"><span class="w-2.5 h-2.5 rounded-xs bg-pbiLime"></span>Revenue</span>
+                <span class="flex items-center gap-1.5 text-white"><span class="w-2.5 h-2.5 rounded-xs bg-pbiSage"></span>Profit</span>
+                <span class="flex items-center gap-1.5 text-pbiBlue"><span class="w-3 h-0.5 bg-pbiBlue"></span>Profit Trend</span>
+              </div>
+            </div>
+            <div id="comboMonthlyChart" class="w-full flex-1 flex items-center overflow-x-auto"></div>
+          </div>
+
+          <!-- Revenue Share by Category (Donut Chart) -->
+          <div class="pbi-card p-3 lg:col-span-4 flex flex-col justify-between h-full">
+            <h2 class="text-xs sm:text-sm font-semibold text-white mb-1 shrink-0">Revenue Share by Category</h2>
+            <div id="categoryDonutVisual" class="flex-1 flex items-center justify-center"></div>
+          </div>
+        </div>
+
+        <!-- ROW 3: ORDER FULFILLMENT DONUT (4 Cols) + TOP BRANDS BAR (4 Cols) + CITY COMBO (4 Cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 flex-1 min-h-[195px]">
+          <!-- Order Fulfillment & Return Mix -->
+          <div class="pbi-card p-3 lg:col-span-4 flex flex-col justify-between h-full">
+            <h2 class="text-xs sm:text-sm font-semibold text-white mb-1 shrink-0">Order Status Distribution</h2>
+            <div id="statusDonutVisual" class="flex-1 flex items-center justify-center"></div>
+          </div>
+
+          <!-- Top Brands by Revenue (Horizontal Bar Chart) -->
+          <div class="pbi-card p-3 lg:col-span-4 flex flex-col justify-between h-full">
+            <h2 class="text-xs sm:text-sm font-semibold text-white mb-1 shrink-0">Top Brands by Revenue</h2>
+            <div id="topBrandsBarVisual" class="flex-1 flex flex-col justify-center"></div>
+          </div>
+
+          <!-- City Performance & Return Rate (Clustered Column + Line Chart) -->
+          <div class="pbi-card p-3 lg:col-span-4 flex flex-col justify-between h-full">
+            <div class="flex items-center justify-between mb-1 shrink-0">
+              <h2 class="text-xs sm:text-sm font-semibold text-white">City Performance &amp; Return Rate</h2>
+              <div class="flex items-center gap-2 text-[10px]">
+                <span class="flex items-center gap-1 text-white"><span class="w-2 h-2 bg-pbiLime"></span>Rev</span>
+                <span class="flex items-center gap-1 text-pbiBlue"><span class="w-2 h-0.5 bg-pbiBlue"></span>Ret%</span>
+              </div>
+            </div>
+            <div id="cityComboVisual" class="flex-1 flex items-center justify-center"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- PAGE 2: BRAND INTELLIGENCE (DAX Rankings, Margin & Matrix Table)  -->
+      <!-- ================================================================= -->
+      <div id="page-brands" class="pbi-page hidden flex-1 flex flex-col gap-2.5 min-h-0">
+        <div class="pbi-card p-3.5 flex-1 flex flex-col min-h-0">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 shrink-0">
+            <h2 class="text-sm font-semibold text-white">Brand Intelligence Matrix · DAX RANKX &amp; Profitability</h2>
+            <span class="text-xs text-pbiMuted">Click any brand row to filter</span>
+          </div>
+          <div class="overflow-auto flex-1">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="sticky top-0 bg-[#1A1B18] z-10">
+                <tr class="border-b border-pbiBorder text-pbiMuted uppercase text-[10.5px]">
+                  <th class="py-2.5 px-3">DAX Rank</th>
+                  <th class="py-2.5 px-3">Brand</th>
+                  <th class="py-2.5 px-3 text-right">Orders</th>
+                  <th class="py-2.5 px-3 text-right">Units Sold</th>
+                  <th class="py-2.5 px-3 text-right">Total Revenue (₹)</th>
+                  <th class="py-2.5 px-3 text-right">Total Profit (₹)</th>
+                  <th class="py-2.5 px-3 text-right">Profit Margin %</th>
+                  <th class="py-2.5 px-3 text-right">Avg Discount %</th>
+                  <th class="py-2.5 px-3 text-right">Return Rate %</th>
+                  <th class="py-2.5 px-3 w-48">Revenue Data Bar</th>
+                </tr>
+              </thead>
+              <tbody id="brandMatrixBody" class="divide-y divide-pbiBorder/60"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- PAGE 3: PRODUCT CATALOGUE (20 Unique SKUs with Real Photos)       -->
+      <!-- ================================================================= -->
+      <div id="page-catalogue" class="pbi-page hidden flex-1 flex flex-col gap-2.5 min-h-0">
+        <div class="pbi-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <h2 class="text-sm font-semibold text-white">20-Product SKU Catalogue &amp; Sales Velocity</h2>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="text-pbiMuted">Sort SKUs:</span>
+            <select id="skuSortSelect" onchange="updateAllVisuals()" class="bg-[#131412] border border-pbiBorder rounded px-2.5 py-1 text-white focus:outline-none focus:border-pbiLime">
+              <option value="rev">Highest Revenue</option>
+              <option value="units">Most Units Sold</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="price-asc">Price: Low to High</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="catalogueGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 overflow-y-auto flex-1 pr-0.5"></div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- PAGE 4: SALES ANALYSIS (City Diagnostics & 100-Row Fact Table)    -->
+      <!-- ================================================================= -->
+      <div id="page-sales" class="pbi-page hidden flex-1 flex flex-col gap-2.5 min-h-0">
+        <!-- City Summary Strip -->
+        <div id="cityCardsStrip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 shrink-0"></div>
+
+        <!-- Fact Sales Table -->
+        <div class="pbi-card p-3.5 flex-1 flex flex-col min-h-0">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2 shrink-0">
+            <h2 class="text-sm font-semibold text-white">fact_sales · Transactional Ledger</h2>
+            <span class="text-xs text-pbiMuted">Filtered in real time by Power BI slicers</span>
+          </div>
+          <div class="overflow-auto flex-1">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="sticky top-0 bg-[#1A1B18] z-10">
+                <tr class="border-b border-pbiBorder text-pbiMuted uppercase text-[10.5px]">
+                  <th class="py-2 px-2.5">Order ID</th>
+                  <th class="py-2 px-2.5">Order Date</th>
+                  <th class="py-2 px-2.5">Brand</th>
+                  <th class="py-2 px-2.5">Category</th>
+                  <th class="py-2 px-2.5">Product Model</th>
+                  <th class="py-2 px-2.5">Colour</th>
+                  <th class="py-2 px-2.5">City</th>
+                  <th class="py-2 px-2.5 text-right">Qty</th>
+                  <th class="py-2 px-2.5 text-right">Disc %</th>
+                  <th class="py-2 px-2.5 text-right">Revenue (₹)</th>
+                  <th class="py-2 px-2.5 text-right">Profit (₹)</th>
+                  <th class="py-2 px-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody id="factSalesBody" class="divide-y divide-pbiBorder/50"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. POWER BI BOTTOM PAGE TAB BAR (Exact Power BI Desktop Tab Footer)   -->
+  <!-- ===================================================================== -->
+  <footer class="bg-[#F3F4F6] border-t border-[#D1D5DB] flex items-center justify-between text-xs text-gray-700 shrink-0">
+    <div class="flex items-center overflow-x-auto">
+      <div class="px-2.5 py-2 text-gray-500 border-r border-[#D1D5DB] flex items-center gap-1.5">
+        <span>‹</span>
+        <span>›</span>
+      </div>
+      <button id="tab-overview" onclick="switchPbiPage('overview')" class="pbi-tab active">1. Executive Overview</button>
+      <button id="tab-brands" onclick="switchPbiPage('brands')" class="pbi-tab">2. Brand Intelligence</button>
+      <button id="tab-catalogue" onclick="switchPbiPage('catalogue')" class="pbi-tab">3. Product Catalogue</button>
+      <button id="tab-sales" onclick="switchPbiPage('sales')" class="pbi-tab">4. Sales Analysis</button>
+      <button onclick="openDeliverablesModal()" title="Export Portfolio Code & CSVs" class="px-3 py-1.5 bg-[#107C41] text-white font-bold text-sm hover:bg-[#0D6534] cursor-pointer">+</button>
+    </div>
+
+    <div class="hidden md:flex items-center gap-4 px-3 text-[11px] text-gray-600">
+      <span id="footerPageCount">Page 1 of 4 · AKart BI</span>
+      <span>100%</span>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- PORTFOLIO DELIVERABLES MODAL (CSV, Python, MySQL, DAX & Theme JSON)   -->
+  <!-- ===================================================================== -->
+  <div id="deliverablesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+    <div class="pbi-card max-w-2xl w-full p-5 border-pbiLime/50 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-pbiBorder pb-3">
+        <div>
+          <span class="text-[11px] uppercase tracking-wider text-pbiLime font-semibold">AKart BI Portfolio Repository</span>
+          <h3 class="text-base font-semibold text-white">Download Dataset, Python, MySQL &amp; Power BI Files</h3>
+        </div>
+        <button onclick="closeDeliverablesModal()" class="w-7 h-7 rounded bg-[#131412] border border-pbiBorder text-pbiMuted hover:text-white cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div class="p-3 rounded bg-[#131412] border border-pbiBorder flex items-center justify-between">
+          <div>
+            <div class="font-semibold text-white">akart_ecommerce_sales.csv</div>
+            <div class="text-pbiMuted text-[11px]">100 synthetic sales records (INR ₹)</div>
+          </div>
+          <button onclick="downloadFile('sales_csv')" class="px-3 py-1.5 rounded bg-[#242621] border border-pbiBorder text-white hover:border-pbiLime cursor-pointer">Download</button>
+        </div>
+
+        <div class="p-3 rounded bg-[#131412] border border-pbiBorder flex items-center justify-between">
+          <div>
+            <div class="font-semibold text-white">akart_product_catalog_20.csv</div>
+            <div class="text-pbiMuted text-[11px]">20 unique SKUs, prices &amp; image URLs</div>
+          </div>
+          <button onclick="downloadFile('catalog_csv')" class="px-3 py-1.5 rounded bg-[#242621] border border-pbiBorder text-white hover:border-pbiLime cursor-pointer">Download</button>
+        </div>
+
+        <div class="p-3 rounded bg-[#131412] border border-pbiBorder flex items-center justify-between">
+          <div>
+            <div class="font-semibold text-white">akart_etl_eda.py</div>
+            <div class="text-pbiMuted text-[11px]">Python &amp; Pandas cleaning &amp; KPI audit</div>
+          </div>
+          <button onclick="downloadFile('python')" class="px-3 py-1.5 rounded bg-[#242621] border border-pbiBorder text-white hover:border-pbiLime cursor-pointer">Download</button>
+        </div>
+
+        <div class="p-3 rounded bg-[#131412] border border-pbiBorder flex items-center justify-between">
+          <div>
+            <div class="font-semibold text-white">akart_mysql_queries.sql</div>
+            <div class="text-pbiMuted text-[11px]">MySQL star-schema &amp; ranking SQL</div>
+          </div>
+          <button onclick="downloadFile('sql')" class="px-3 py-1.5 rounded bg-[#242621] border border-pbiBorder text-white hover:border-pbiLime cursor-pointer">Download</button>
+        </div>
+
+        <div class="p-3 rounded bg-[#131412] border border-pbiBorder flex items-center justify-between">
+          <div>
+            <div class="font-semibold text-white">akart_powerbi_measures.dax</div>
+            <div class="text-pbiMuted text-[11px]">All 8 KPI DAX measures + Budget Target &amp; RANKX</div>
+          </div>
+          <button onclick="downloadFile('dax')" class="px-3 py-1.5 rounded bg-[#242621] border border-pbiBorder text-white hover:border-pbiLime cursor-pointer">Download</button>
+        </div>
+
+        <div class="p-3 rounded bg-[#131412] border border-pbiBorder flex items-center justify-between">
+          <div>
+            <div class="font-semibold text-white">theme_dark_lime.json</div>
+            <div class="text-pbiMuted text-[11px]">Power BI custom obsidian &amp; lime-sage theme</div>
+          </div>
+          <button onclick="downloadFile('theme_json')" class="px-3 py-1.5 rounded bg-[#242621] border border-pbiBorder text-white hover:border-pbiLime cursor-pointer">Download</button>
+        </div>
+
+        <div class="p-3 rounded bg-[#131412] border border-pbiBorder flex items-center justify-between sm:col-span-2">
+          <div>
+            <div class="font-semibold text-white">README.md (GitHub Portfolio Documentation)</div>
+            <div class="text-pbiMuted text-[11px]">Recruiter-ready architecture overview, KPI definitions &amp; setup guide</div>
+          </div>
+          <button onclick="downloadFile('readme')" class="px-3 py-1.5 rounded bg-pbiLime text-pbiCanvas font-semibold cursor-pointer">Download README</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 20 UNIQUE PRODUCTS CATALOGUE (With Real Product Photography)
+    // =========================================================================
+    const CATALOG = [
+      { id: 'P001', brand: 'Apple', category: 'Smartphones', model: 'iPhone 17 Pro', colour: 'Cosmic Orange', price: 134900, cost: 99800, img: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P002', brand: 'Apple', category: 'Laptops', model: 'MacBook Pro 14', colour: 'Space Black', price: 168900, cost: 126500, img: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P003', brand: 'Apple', category: 'Audio', model: 'AirPods Pro 3', colour: 'Cloud White', price: 25900, cost: 17400, img: 'https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P004', brand: 'Apple', category: 'Tablets', model: 'iPad Pro M4', colour: 'Silver', price: 99999, cost: 73500, img: 'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P005', brand: 'Samsung', category: 'Smartphones', model: 'Galaxy S25 Ultra', colour: 'Titanium Blue', price: 129999, cost: 94500, img: 'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P006', brand: 'Samsung', category: 'Wearables', model: 'Galaxy Watch Ultra', colour: 'Marine Orange', price: 59999, cost: 41200, img: 'https://images.unsplash.com/photo-1579586337278-3befd40fd17a?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P007', brand: 'Samsung', category: 'Audio', model: 'Galaxy Buds3 Pro', colour: 'Graphite', price: 18999, cost: 12100, img: 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P008', brand: 'Samsung', category: 'Wearables', model: 'Galaxy Ring', colour: 'Titanium Silver', price: 38999, cost: 25800, img: 'https://images.unsplash.com/photo-1617038224558-28ad3fb558a7?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P009', brand: 'OnePlus', category: 'Smartphones', model: 'OnePlus 13 Pro', colour: 'Emerald Dusk', price: 69999, cost: 50400, img: 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P010', brand: 'OnePlus', category: 'Audio', model: 'OnePlus Buds Pro 3', colour: 'Midnight Opus', price: 11999, cost: 7600, img: 'https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P011', brand: 'Xiaomi', category: 'Smartphones', model: 'Xiaomi 15 Ultra', colour: 'Leica Black', price: 89999, cost: 66500, img: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P012', brand: 'Xiaomi', category: 'Tablets', model: 'Xiaomi Pad 7 Pro', colour: 'Mist Blue', price: 34999, cost: 24800, img: 'https://images.unsplash.com/photo-1561154464-82e9adf32764?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P013', brand: 'Sony', category: 'Audio', model: 'WH-1000XM6 ANC', colour: 'Matte Black', price: 32990, cost: 21900, img: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P014', brand: 'Sony', category: 'Gaming', model: 'PlayStation 5 Pro', colour: 'Glacier White', price: 69990, cost: 53500, img: 'https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P015', brand: 'HP', category: 'Laptops', model: 'HP Spectre x360 14', colour: 'Nightfall Black', price: 142999, cost: 108500, img: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P016', brand: 'HP', category: 'Laptops', model: 'HP Omen Transcend 16', colour: 'Shadow Black', price: 154999, cost: 118000, img: 'https://images.unsplash.com/photo-1603302576837-37561b2e2302?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P017', brand: 'Lenovo', category: 'Laptops', model: 'ThinkPad X1 Carbon G12', colour: 'Carbon Weave', price: 162500, cost: 121000, img: 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P018', brand: 'Lenovo', category: 'Laptops', model: 'Legion Pro 7i', colour: 'Eclipse Black', price: 189990, cost: 145000, img: 'https://images.unsplash.com/photo-1525547719571-a2d4ac8945e2?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P019', brand: 'Nike', category: 'Footwear', model: 'Air Jordan 1 Retro High', colour: 'Varsity Red', price: 16995, cost: 9200, img: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=500&q=80' },
+      { id: 'P020', brand: 'Adidas', category: 'Footwear', model: 'Ultraboost Light 25', colour: 'Solar Lime', price: 15999, cost: 8600, img: 'https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=500&q=80' }
+    ];
+
+    // =========================================================================
+    // 2. DETERMINISTIC 100-RECORD E-COMMERCE DATASET & SLICER STATE
+    // =========================================================================
+    const BRANDS = ['Apple', 'Samsung', 'OnePlus', 'Xiaomi', 'Sony', 'HP', 'Lenovo', 'Nike', 'Adidas'];
+    const CATEGORIES = ['Smartphones', 'Laptops', 'Audio', 'Tablets', 'Wearables', 'Gaming', 'Footwear'];
+    const CITIES = ['Surat', 'Mumbai', 'Pune', 'Bengaluru', 'Delhi NCR', 'Chennai', 'Hyderabad'];
+    const STATUSES = ['Delivered', 'Shipped', 'Returned'];
+    const MONTHS = ['Jan 2026', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'];
+    const DISCOUNTS = [0, 5, 8, 10, 12, 15];
+    const STATUS_WEIGHTS = ['Delivered', 'Delivered', 'Delivered', 'Delivered', 'Shipped', 'Returned'];
+
+    function seededRng(seed) {
+      let s = seed >>> 0;
+      return function() {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function build100SalesRecords() {
+      const rng = seededRng(202612);
+      const rows = [];
+      for (let i = 1; i <= 100; i++) {
+        const prod = CATALOG[Math.floor(rng() * CATALOG.length)];
+        const city = CITIES[Math.floor(rng() * CITIES.length)];
+        const monthIdx = Math.floor(rng() * MONTHS.length);
+        const day = String(Math.floor(rng() * 27) + 1).padStart(2, '0');
+        const monthNum = String(monthIdx + 1).padStart(2, '0');
+        const date = `2026-${monthNum}-${day}`;
+
+        const rQty = rng();
+        const qty = rQty < 0.72 ? 1 : (rQty < 0.92 ? 2 : 3);
+        const discPct = DISCOUNTS[Math.floor(rng() * DISCOUNTS.length)];
+        const status = STATUS_WEIGHTS[Math.floor(rng() * STATUS_WEIGHTS.length)];
+
+        const gross = prod.price * qty;
+        const revenue = Math.round(gross * (1 - discPct / 100));
+        const totalCost = prod.cost * qty;
+        const profit = status !== 'Returned' ? (revenue - totalCost) : -Math.round(totalCost * 0.12);
+
+        rows.push({
+          orderId: `AK-${1000 + i}`,
+          date,
+          monthIdx,
+          city,
+          productId: prod.id,
+          brand: prod.brand,
+          category: prod.category,
+          model: prod.model,
+          colour: prod.colour,
+          unitPrice: prod.price,
+          qty,
+          discPct,
+          revenue,
+          profit,
+          status
+        });
+      }
+      return rows.sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    const SALES_100 = build100SalesRecords();
+
+    const state = {
+      brand: 'All',
+      category: 'All',
+      city: 'All',
+      status: 'All',
+      search: '',
+      page: 'overview'
+    };
+
+    // =========================================================================
+    // 3. FILTERING & INDIAN RUPEE (₹) FORMATTERS
+    // =========================================================================
+    function getFilteredData() {
+      const q = state.search.trim().toLowerCase();
+      return SALES_100.filter(r => {
+        if (state.brand !== 'All' && r.brand !== state.brand) return false;
+        if (state.category !== 'All' && r.category !== state.category) return false;
+        if (state.city !== 'All' && r.city !== state.city) return false;
+        if (state.status !== 'All' && r.status !== state.status) return false;
+        if (q) {
+          const hay = `${r.orderId} ${r.brand} ${r.category} ${r.model} ${r.colour} ${r.city} ${r.status}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function formatINR(val) {
+      return '₹' + Math.round(Number(val) || 0).toLocaleString('en-IN');
+    }
+
+    function compactINR(val) {
+      const n = Number(val) || 0;
+      if (Math.abs(n) >= 10000000) return `₹${(n / 10000000).toFixed(2)}Cr`;
+      if (Math.abs(n) >= 100000) return `₹${(n / 100000).toFixed(2)}L`;
+      if (Math.abs(n) >= 1000) return `₹${(n / 1000).toFixed(1)}K`;
+      return formatINR(n);
+    }
+
+    // =========================================================================
+    // 4. SLICER & CROSS-FILTER INTERACTIONS
+    // =========================================================================
+    function setFilter(dim, val) {
+      state[dim] = (state[dim] === val && val !== 'All') ? 'All' : val;
+      renderSlicers();
+      updateAllVisuals();
+      showToast(`${dim.toUpperCase()}: ${state[dim]}`);
+    }
+
+    function resetAllFilters() {
+      state.brand = 'All';
+      state.category = 'All';
+      state.city = 'All';
+      state.status = 'All';
+      state.search = '';
+      document.getElementById('pbiSearchInput').value = '';
+      document.getElementById('pbiClearSearch').classList.add('hidden');
+      renderSlicers();
+      updateAllVisuals();
+      showToast('All Power BI slicers cleared');
+    }
+
+    function renderSlicers() {
+      const renderCheckboxList = (elId, items, dim) => {
+        document.getElementById(elId).innerHTML = items.map(item => {
+          const active = state[dim] === item;
+          return `
+            <div class="pbi-slicer-item ${active ? 'active' : ''}" onclick="setFilter('${dim}', '${item}')">
+              <span class="pbi-checkbox">${active ? '✓' : ''}</span>
+              <span class="truncate">${item}</span>
+            </div>
+          `;
+        }).join('');
+      };
+
+      renderCheckboxList('slicerBrandList', BRANDS, 'brand');
+      renderCheckboxList('slicerCategoryList', CATEGORIES, 'category');
+      renderCheckboxList('slicerCityList', CITIES, 'city');
+      renderCheckboxList('slicerStatusList', STATUSES, 'status');
+    }
+
+    function switchPbiPage(pageKey) {
+      state.page = pageKey;
+      document.querySelectorAll('.pbi-page').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`page-${pageKey}`).classList.remove('hidden');
+
+      document.querySelectorAll('.pbi-tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(`tab-${pageKey}`).classList.add('active');
+
+      const pageIndex = { overview: 1, brands: 2, catalogue: 3, sales: 4 }[pageKey] || 1;
+      document.getElementById('footerPageCount').textContent = `Page ${pageIndex} of 4 · AKart BI`;
+    }
+
+    // =========================================================================
+    // 5. MASTER VISUAL RENDERER (Updates All 4 Power BI Pages)
+    // =========================================================================
+    function updateAllVisuals() {
+      const data = getFilteredData();
+
+      const totalOrders = data.length;
+      const valid = data.filter(r => r.status !== 'Returned');
+      const returnedCount = totalOrders - valid.length;
+      const totalRevenue = valid.reduce((s, r) => s + r.revenue, 0);
+      const totalProfit = data.reduce((s, r) => s + r.profit, 0);
+      const marginPct = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+      const unitsSold = valid.reduce((s, r) => s + r.qty, 0);
+      const aov = valid.length > 0 ? totalRevenue / valid.length : 0;
+      const returnRate = totalOrders > 0 ? (returnedCount / totalOrders) * 100 : 0;
+      const avgDiscount = totalOrders > 0 ? data.reduce((s, r) => s + r.discPct, 0) / totalOrders : 0;
+
+      // Update Header Filter Pill & Scope Breadcrumb
+      document.getElementById('activeFilterBadge').textContent = `${totalOrders} / 100 Rows`;
+      const activeParts = [
+        state.brand !== 'All' ? `Brand: ${state.brand}` : 'All Brands',
+        state.category !== 'All' ? state.category : 'All Categories',
+        state.city !== 'All' ? state.city : 'Pan-India (7 Cities)',
+        state.status !== 'All' ? `Status: ${state.status}` : 'INR (₹)'
+      ];
+      document.getElementById('activeBreadcrumbs').innerHTML = `<span>Scope: <strong class="text-white">${activeParts.join(' · ')}</strong></span>`;
+
+      // Dynamic Budget Target & Benchmark Comparison (dim_targets model)
+      const targetRev = totalOrders * 74500;
+      const revVarPct = targetRev > 0 ? ((totalRevenue - targetRev) / targetRev) * 100 : 0;
+      const targetProf = targetRev * 0.255;
+      const profVarPct = targetProf > 0 ? ((totalProfit - targetProf) / targetProf) * 100 : 0;
+      const targetAov = 82000;
+      const aovVarPct = aov > 0 ? ((aov - targetAov) / targetAov) * 100 : 0;
+      const fmtDelta = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}% vs Tgt`;
+
+      // Render 8 KPI Cards with Accent Strip, Target Delta & Micro Sparkline
+      const kpis = [
+        { label: 'Total Revenue', value: compactINR(totalRevenue), exact: `${formatINR(totalRevenue)} (Target: ${formatINR(targetRev)})`, delta: fmtDelta(revVarPct), good: revVarPct >= 0, accent: '#D9EB98', pts: '2,14 10,11 18,12 26,7 34,8 42,3' },
+        { label: 'Total Profit', value: compactINR(totalProfit), exact: `${formatINR(totalProfit)} (Target: ${formatINR(targetProf)})`, delta: fmtDelta(profVarPct), good: profVarPct >= 0, accent: '#94C973', pts: '2,15 10,12 18,10 26,8 34,6 42,2' },
+        { label: 'Profit Margin %', value: `${marginPct.toFixed(1)}%`, exact: 'Net Profit / Revenue (Benchmark: 25.0%)', delta: `${(marginPct - 25) >= 0 ? '+' : ''}${(marginPct - 25).toFixed(1)}pp`, good: marginPct >= 25, accent: '#7CB5EC', pts: '2,11 10,10 18,9 26,7 34,6 42,5' },
+        { label: 'Total Orders', value: `${totalOrders}`, exact: 'Distinct Order IDs', delta: `${valid.length} fulfilled`, good: true, accent: '#F2C811', pts: '2,13 10,10 18,11 26,6 34,7 42,4' },
+        { label: 'Units Sold', value: `${unitsSold}`, exact: 'Fulfilled Units', delta: `${valid.length > 0 ? (unitsSold / valid.length).toFixed(2) : '0.00'} u/ord`, good: true, accent: '#D9EB98', pts: '2,14 10,12 18,9 26,9 34,5 42,3' },
+        { label: 'Average Order Value', value: formatINR(aov), exact: `Revenue / Fulfilled Orders (Target: ${formatINR(targetAov)})`, delta: fmtDelta(aovVarPct), good: aovVarPct >= 0, accent: '#94C973', pts: '2,12 10,11 18,8 26,9 34,5 42,4' },
+        { label: 'Return Rate %', value: `${returnRate.toFixed(1)}%`, exact: `${returnedCount} Returned Orders (SLA Threshold: 18%)`, delta: `${returnedCount} ret`, good: returnRate <= 18, accent: returnRate > 18 ? '#F87171' : '#7CB5EC', pts: '2,6 10,8 18,7 26,10 34,11 42,13' },
+        { label: 'Avg Discount %', value: `${avgDiscount.toFixed(1)}%`, exact: 'Mean Order Markdown (Cap: 10.0%)', delta: avgDiscount <= 10 ? 'Optimal' : 'High Disc', good: avgDiscount <= 10, accent: '#A78BFA', pts: '2,9 10,8 18,10 26,8 34,9 42,7' }
+      ];
+
+      document.getElementById('kpiRow8').innerHTML = kpis.map(k => `
+        <div class="pbi-card relative overflow-hidden px-3 py-2 flex flex-col justify-between" title="${k.exact}">
+          <div class="absolute top-0 left-0 right-0 h-[2px]" style="background:${k.accent}"></div>
+          <span class="text-[10.5px] font-medium text-pbiMuted truncate">${k.label}</span>
+          <div class="flex items-end justify-between gap-1 mt-1.5">
+            <div class="text-lg sm:text-xl font-bold tracking-tight text-white leading-none">${k.value}</div>
+            <span class="text-[9.5px] font-semibold ${k.good ? 'text-pbiLime' : 'text-red-400'}">${k.delta}</span>
+          </div>
+        </div>
+      `).join('');
+
+      renderMonthlyComboChart(data);
+      renderDonutChart('categoryDonutVisual', groupSum(valid, 'category'), 'category', totalRevenue);
+      renderDonutChart('statusDonutVisual', groupCount(data, 'status'), 'status', totalOrders, true);
+      renderTopBrandsBar(valid);
+      renderCityComboChart(data);
+      renderBrandMatrix(data, totalRevenue);
+      renderProductCatalogue(data);
+      renderSalesAnalysis(data);
+    }
+
+    // =========================================================================
+    // 6. SVG VISUAL RENDERERS (Combo Monthly Chart & Interactive Donuts)
+    // =========================================================================
+    function handleMonthHover(evt, el) {
+      const title = el.getAttribute('data-label') || '';
+      const rev = el.getAttribute('data-rev') || '₹0';
+      const prof = el.getAttribute('data-prof') || '₹0';
+      const margin = el.getAttribute('data-margin') || '0.0%';
+      const htmlBody = `Revenue: <strong>${rev}</strong><br/>Profit: <strong class="text-pbiSage">${prof}</strong><br/>Margin: <strong>${margin}</strong>`;
+      showChartTooltip(evt, title, htmlBody);
+    }
+
+    function showChartTooltip(evt, title, htmlBody) {
+      const tt = document.getElementById('chartTooltip');
+      document.getElementById('ttTitle').textContent = title;
+      document.getElementById('ttBody').innerHTML = htmlBody;
+      tt.style.left = `${Math.min(evt.clientX + 12, window.innerWidth - 210)}px`;
+      tt.style.top = `${Math.max(evt.clientY - 56, 12)}px`;
+      tt.classList.remove('hidden');
+    }
+
+    function hideChartTooltip() {
+      document.getElementById('chartTooltip').classList.add('hidden');
+    }
+
+    function renderMonthlyComboChart(data) {
+      const monthly = MONTHS.map((label, idx) => {
+        const rows = data.filter(r => r.monthIdx === idx);
+        const rev = rows.filter(r => r.status !== 'Returned').reduce((s, r) => s + r.revenue, 0);
+        const prof = rows.reduce((s, r) => s + r.profit, 0);
+        return { label: label.split(' ')[0], fullLabel: label, rev, prof };
+      });
+
+      const maxRev = Math.max(...monthly.map(m => m.rev), 100000);
+      const W = 680, H = 215, padL = 48, padR = 20, padT = 16, padB = 26;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const grpW = plotW / monthly.length;
+
+      const gridLines = [0, 0.25, 0.5, 0.75, 1].map(t => {
+        const y = padT + plotH * (1 - t);
+        const val = maxRev * t;
+        return `
+          <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#272923" stroke-dasharray="3,3"/>
+          <text x="${padL - 6}" y="${y + 3}" text-anchor="end" fill="#8E9189" font-size="9.5">${compactINR(val)}</text>
+        `;
+      }).join('');
+
+      const bars = monthly.map((m, i) => {
+        const x0 = padL + i * grpW + grpW * 0.16;
+        const bw = grpW * 0.31;
+        const revH = (m.rev / maxRev) * plotH;
+        const profH = (Math.max(m.prof, 0) / maxRev) * plotH;
+        const revY = padT + plotH - revH;
+        const profY = padT + plotH - profH;
+        const margin = m.rev > 0 ? ((m.prof / m.rev) * 100).toFixed(1) : '0.0';
+
+        return `
+          <g data-label="${m.fullLabel}" data-rev="${formatINR(m.rev)}" data-prof="${formatINR(m.prof)}" data-margin="${margin}%" onmousemove="handleMonthHover(event, this)" onmouseleave="hideChartTooltip()" class="cursor-pointer">
+            <rect x="${x0}" y="${revY}" width="${bw}" height="${revH}" rx="2" fill="url(#revGrad)" class="hover:opacity-85"/>
+            <rect x="${x0 + bw + 3}" y="${profY}" width="${bw}" height="${profH}" rx="2" fill="#94C973" class="hover:opacity-85"/>
+            <text x="${padL + i * grpW + grpW / 2}" y="${H - 8}" text-anchor="middle" fill="#A3A79E" font-size="10">${m.label}</text>
+          </g>
+        `;
+      }).join('');
+
+      const linePoints = monthly.map((m, i) => {
+        const cx = padL + i * grpW + grpW / 2;
+        const cy = padT + plotH - (Math.max(m.prof, 0) / maxRev) * plotH;
+        return { cx, cy, m };
+      });
+      const polyStr = linePoints.map(p => `${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(' ');
+      const dots = linePoints.map(p => `
+        <circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="3.5" fill="#7CB5EC" stroke="#0F100E" stroke-width="1.5"/>
+      `).join('');
+
+      document.getElementById('comboMonthlyChart').innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full min-w-[460px] h-52">
+          <defs>
+            <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#D9EB98"/>
+              <stop offset="100%" stop-color="#9EB556"/>
+            </linearGradient>
+          </defs>
+          ${gridLines}
+          ${bars}
+          <polyline fill="none" stroke="#7CB5EC" stroke-width="2.2" points="${polyStr}"/>
+          ${dots}
+        </svg>
+      `;
+    }
+
+    function renderDonutChart(elId, entries, filterDim, totalVal, isCount = false) {
+      const container = document.getElementById(elId);
+      if (!entries.length || totalVal <= 0) {
+        container.innerHTML = `<div class="text-xs text-pbiMuted py-8">No records in active filter</div>`;
+        return;
+      }
+
+      const palette = ['#D9EB98', '#94C973', '#7CB5EC', '#F2C811', '#4A90A4', '#A78BFA', '#F87171'];
+      const R = 52, r = 32, cx = 66, cy = 66;
+      let startAngle = -Math.PI / 2;
+
+      const slices = entries.map(([label, val], idx) => {
+        const frac = val / totalVal;
+        const angle = frac * Math.PI * 2;
+        const endAngle = startAngle + angle;
+        const largeArc = angle > Math.PI ? 1 : 0;
+
+        const x1 = cx + R * Math.cos(startAngle), y1 = cy + R * Math.sin(startAngle);
+        const x2 = cx + R * Math.cos(endAngle), y2 = cy + R * Math.sin(endAngle);
+        const ix1 = cx + r * Math.cos(endAngle), iy1 = cy + r * Math.sin(endAngle);
+        const ix2 = cx + r * Math.cos(startAngle), iy2 = cy + r * Math.sin(startAngle);
+
+        const d = entries.length === 1
+          ? `M ${cx - R} ${cy} A ${R} ${R} 0 1 0 ${cx + R} ${cy} A ${R} ${R} 0 1 0 ${cx - R} ${cy} M ${cx - r} ${cy} A ${r} ${r} 0 1 1 ${cx + r} ${cy} A ${r} ${r} 0 1 1 ${cx - r} ${cy}`
+          : `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${R} ${R} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} L ${ix1.toFixed(2)} ${iy1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 0 ${ix2.toFixed(2)} ${iy2.toFixed(2)} Z`;
+
+        startAngle = endAngle;
+        const color = palette[idx % palette.length];
+        const active = state[filterDim] === label;
+        const formatted = isCount ? `${val} orders` : compactINR(val);
+        return { label, val, pct: (frac * 100).toFixed(1), d, color, active, formatted };
+      });
+
+      container.innerHTML = `
+        <div class="w-full flex items-center justify-between gap-2">
+          <svg viewBox="0 0 132 132" class="w-32 h-32 shrink-0">
+            ${slices.map(s => `
+              <path d="${s.d}" fill="${s.color}" stroke="#161714" stroke-width="${s.active ? '2.5' : '1.5'}"
+                class="cursor-pointer hover:opacity-85 transition-opacity"
+                onclick="setFilter('${filterDim}', '${s.label}')">
+                <title>${s.label}: ${s.formatted} (${s.pct}%)</title>
+              </path>
+            `).join('')}
+            <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">
+              ${isCount ? totalVal : compactINR(totalVal)}
+            </text>
+            <text x="${cx}" y="${cy + 10}" text-anchor="middle" fill="#92968D" font-size="8">
+              ${isCount ? 'Orders' : 'Total Rev'}
+            </text>
+          </svg>
+          <div class="flex-1 space-y-1 max-h-32 overflow-y-auto pr-1">
+            ${slices.map(s => `
+              <div onclick="setFilter('${filterDim}', '${s.label}')"
+                class="flex items-center justify-between text-[11px] px-1.5 py-0.5 rounded cursor-pointer hover:bg-[#242621] ${s.active ? 'bg-[#242621] text-pbiLime font-semibold' : 'text-gray-300'}">
+                <span class="flex items-center gap-1.5 truncate">
+                  <span class="w-2 h-2 rounded-xs shrink-0" style="background:${s.color}"></span>
+                  <span class="truncate">${s.label}</span>
+                </span>
+                <span class="text-pbiMuted ml-1 shrink-0">${s.pct}%</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function groupSum(rows, key) {
+      const m = {};
+      rows.forEach(r => { m[r[key]] = (m[r[key]] || 0) + r.revenue; });
+      return Object.entries(m).sort((a, b) => b[1] - a[1]);
+    }
+
+    function groupCount(rows, key) {
+      const m = {};
+      rows.forEach(r => { m[r[key]] = (m[r[key]] || 0) + 1; });
+      return Object.entries(m).sort((a, b) => b[1] - a[1]);
+    }
+
+    function renderTopBrandsBar(validRows) {
+      const brandSums = groupSum(validRows, 'brand').slice(0, 6);
+      const maxVal = brandSums.length ? brandSums[0][1] : 1;
+      document.getElementById('topBrandsBarVisual').innerHTML = `
+        <div class="space-y-2">
+          ${brandSums.map(([brand, rev]) => {
+            const pct = (rev / maxVal) * 100;
+            const isSelected = state.brand === brand;
+            return `
+              <div onclick="setFilter('brand', '${brand}')" class="cursor-pointer group">
+                <div class="flex items-center justify-between text-[11px] mb-0.5">
+                  <span class="font-medium ${isSelected ? 'text-pbiLime' : 'text-gray-200 group-hover:text-white'}">${brand}</span>
+                  <span class="text-white font-semibold">${compactINR(rev)}</span>
+                </div>
+                <div class="w-full h-3 bg-[#121311] rounded-xs overflow-hidden">
+                  <div class="h-full rounded-xs transition-all duration-300 ${isSelected ? 'bg-pbiGold' : 'bg-pbiLime group-hover:bg-pbiSage'}" style="width:${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderCityComboChart(data) {
+      const stats = CITIES.map(city => {
+        const rows = data.filter(r => r.city === city);
+        const rev = rows.filter(r => r.status !== 'Returned').reduce((s, r) => s + r.revenue, 0);
+        const ret = rows.length ? (rows.filter(r => r.status === 'Returned').length / rows.length) * 100 : 0;
+        return { city: city.split(' ')[0], fullCity: city, rev, ret };
+      });
+
+      const maxRev = Math.max(...stats.map(s => s.rev), 100000);
+      const W = 360, H = 165, padL = 38, padR = 28, padT = 14, padB = 24;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const colW = plotW / stats.length;
+
+      const bars = stats.map((s, i) => {
+        const x = padL + i * colW + colW * 0.22;
+        const w = colW * 0.56;
+        const h = (s.rev / maxRev) * plotH;
+        const y = padT + plotH - h;
+        return `
+          <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="#D9EB98" class="cursor-pointer hover:opacity-85" onclick="setFilter('city', '${s.fullCity}')">
+            <title>${s.fullCity}: ${formatINR(s.rev)} | Return Rate: ${s.ret.toFixed(1)}%</title>
+          </rect>
+          <text x="${padL + i * colW + colW / 2}" y="${H - 7}" text-anchor="middle" fill="#A3A79E" font-size="9">${s.city}</text>
+        `;
+      }).join('');
+
+      const linePts = stats.map((s, i) => {
+        const cx = padL + i * colW + colW / 2;
+        const y = padT + plotH - (Math.min(s.ret, 40) / 40) * plotH;
+        return `${cx.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+
+      document.getElementById('cityComboVisual').innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-40">
+          <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#2D3029"/>
+          <text x="${padL - 4}" y="${padT + 6}" text-anchor="end" fill="#8E9189" font-size="8.5">${compactINR(maxRev)}</text>
+          <text x="${padL - 4}" y="${padT + plotH}" text-anchor="end" fill="#8E9189" font-size="8.5">₹0</text>
+          <text x="${W - padR + 4}" y="${padT + 6}" text-anchor="start" fill="#7CB5EC" font-size="8.5">40%</text>
+          <text x="${W - padR + 4}" y="${padT + plotH}" text-anchor="start" fill="#7CB5EC" font-size="8.5">0%</text>
+          ${bars}
+          <polyline fill="none" stroke="#7CB5EC" stroke-width="2" points="${linePts}"/>
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // 7. PAGE 2: BRAND INTELLIGENCE MATRIX
+    // =========================================================================
+    function renderBrandMatrix(data, totalRevenue) {
+      const map = {};
+      BRANDS.forEach(b => map[b] = { brand: b, orders: 0, units: 0, rev: 0, prof: 0, discSum: 0, returns: 0 });
+      data.forEach(r => {
+        const m = map[r.brand];
+        m.orders += 1;
+        m.discSum += r.discPct;
+        if (r.status === 'Returned') m.returns += 1;
+        else {
+          m.units += r.qty;
+          m.rev += r.revenue;
+        }
+        m.prof += r.profit;
+      });
+
+      const ranked = Object.values(map).filter(m => m.orders > 0).sort((a, b) => b.rev - a.rev);
+      const topRev = ranked.length ? ranked[0].rev : 1;
+
+      document.getElementById('brandMatrixBody').innerHTML = ranked.map((b, idx) => {
+        const margin = b.rev > 0 ? (b.prof / b.rev) * 100 : 0;
+        const avgDisc = b.orders > 0 ? b.discSum / b.orders : 0;
+        const retRate = b.orders > 0 ? (b.returns / b.orders) * 100 : 0;
+        const barPct = topRev > 0 ? (b.rev / topRev) * 100 : 0;
+        return `
+          <tr onclick="setFilter('brand', '${b.brand}')" class="hover:bg-pbiVisualHover cursor-pointer">
+            <td class="py-2.5 px-3 font-bold text-pbiLime">#${idx + 1}</td>
+            <td class="py-2.5 px-3 font-semibold text-white">${b.brand}</td>
+            <td class="py-2.5 px-3 text-right text-gray-300">${b.orders}</td>
+            <td class="py-2.5 px-3 text-right text-white">${b.units}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-white">${formatINR(b.rev)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-pbiSage">${formatINR(b.prof)}</td>
+            <td class="py-2.5 px-3 text-right text-white">${margin.toFixed(1)}%</td>
+            <td class="py-2.5 px-3 text-right text-pbiMuted">${avgDisc.toFixed(1)}%</td>
+            <td class="py-2.5 px-3 text-right ${retRate > 20 ? 'text-red-400' : 'text-gray-300'}">${retRate.toFixed(1)}%</td>
+            <td class="py-2.5 px-3">
+              <div class="w-full h-2.5 bg-[#121311] rounded-xs overflow-hidden">
+                <div class="h-full bg-pbiLime" style="width:${barPct}%"></div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. PAGE 3: PRODUCT CATALOGUE (20 SKUs with Real Photos)
+    // =========================================================================
+    function handleImgError(imgEl) {
+      imgEl.onerror = null;
+      const label = encodeURIComponent(imgEl.alt || 'AKart SKU');
+      imgEl.src = `https://placehold.co/500x320/141513/D9EB98?text=${label}`;
+    }
+
+    function renderProductCatalogue(data) {
+      const sortMode = document.getElementById('skuSortSelect')?.value || 'rev';
+      let items = CATALOG.filter(p => {
+        if (state.brand !== 'All' && p.brand !== state.brand) return false;
+        if (state.category !== 'All' && p.category !== state.category) return false;
+        return true;
+      }).map(p => {
+        const rows = data.filter(r => r.productId === p.id && r.status !== 'Returned');
+        const units = rows.reduce((s, r) => s + r.qty, 0);
+        const rev = rows.reduce((s, r) => s + r.revenue, 0);
+        return { ...p, units, rev };
+      });
+
+      if (sortMode === 'units') items.sort((a, b) => b.units - a.units);
+      else if (sortMode === 'price-desc') items.sort((a, b) => b.price - a.price);
+      else if (sortMode === 'price-asc') items.sort((a, b) => a.price - b.price);
+      else items.sort((a, b) => b.rev - a.rev);
+
+      document.getElementById('catalogueGrid').innerHTML = items.map(p => `
+        <div class="pbi-card overflow-hidden flex flex-col justify-between">
+          <div>
+            <div class="h-32 w-full bg-[#121311] relative overflow-hidden border-b border-pbiBorder">
+              <img src="${p.img}" alt="${p.model}" loading="lazy" onerror="handleImgError(this)" class="product-thumb" />
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-semibold text-white border border-pbiBorder">${p.brand}</span>
+              <span class="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-semibold text-pbiLime border border-pbiBorder">${p.units} units</span>
+            </div>
+            <div class="p-3">
+              <div class="text-[10.5px] text-pbiMuted">${p.category} · ${p.colour}</div>
+              <h3 class="text-xs font-semibold text-white truncate mt-0.5" title="${p.model}">${p.model}</h3>
+              <div class="flex items-center justify-between mt-2 pt-2 border-t border-pbiBorder/70 text-xs">
+                <div>
+                  <div class="text-[10px] text-pbiMuted">Unit Price</div>
+                  <div class="font-semibold text-white">${formatINR(p.price)}</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[10px] text-pbiMuted">SKU Revenue</div>
+                  <div class="font-semibold text-pbiLime">${compactINR(p.rev)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 9. PAGE 4: SALES ANALYSIS & 100-RECORD FACT TABLE
+    // =========================================================================
+    function renderSalesAnalysis(data) {
+      document.getElementById('cityCardsStrip').innerHTML = CITIES.map(city => {
+        const rows = data.filter(r => r.city === city);
+        const rev = rows.filter(r => r.status !== 'Returned').reduce((s, r) => s + r.revenue, 0);
+        const ret = rows.length ? (rows.filter(r => r.status === 'Returned').length / rows.length) * 100 : 0;
+        const active = state.city === city;
+        return `
+          <div onclick="setFilter('city', '${city}')" class="pbi-card p-3 cursor-pointer ${active ? 'border-pbiLime' : ''}">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-white">${city}</span>
+              <span class="text-[10px] text-pbiMuted">${rows.length} ord</span>
+            </div>
+            <div class="text-base font-bold text-pbiLime mt-1.5">${compactINR(rev)}</div>
+            <div class="text-[10.5px] text-pbiMuted mt-0.5">Return: ${ret.toFixed(1)}%</div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('factSalesBody').innerHTML = data.map(r => {
+        const statusCls = r.status === 'Returned'
+          ? 'bg-red-500/15 text-red-400'
+          : (r.status === 'Shipped' ? 'bg-amber-400/15 text-amber-300' : 'bg-pbiLime/15 text-pbiLime');
+        return `
+          <tr class="hover:bg-pbiVisualHover">
+            <td class="py-2 px-2.5 font-mono text-pbiLime">${r.orderId}</td>
+            <td class="py-2 px-2.5 text-pbiMuted">${r.date}</td>
+            <td class="py-2 px-2.5 font-medium text-white">${r.brand}</td>
+            <td class="py-2 px-2.5 text-gray-300">${r.category}</td>
+            <td class="py-2 px-2.5 text-white">${r.model}</td>
+            <td class="py-2 px-2.5 text-pbiMuted">${r.colour}</td>
+            <td class="py-2 px-2.5 text-white">${r.city}</td>
+            <td class="py-2 px-2.5 text-right text-white">${r.qty}</td>
+            <td class="py-2 px-2.5 text-right text-pbiMuted">${r.discPct}%</td>
+            <td class="py-2 px-2.5 text-right font-semibold text-white">${formatINR(r.revenue)}</td>
+            <td class="py-2 px-2.5 text-right font-semibold ${r.profit >= 0 ? 'text-pbiSage' : 'text-red-400'}">${formatINR(r.profit)}</td>
+            <td class="py-2 px-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-medium ${statusCls}">${r.status}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 10. PORTFOLIO DELIVERABLES EXPORT (CSV, PYTHON, SQL, DAX)
+    // =========================================================================
+    function openDeliverablesModal() {
+      const m = document.getElementById('deliverablesModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeDeliverablesModal() {
+      const m = document.getElementById('deliverablesModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function downloadFile(type) {
+      let filename = '';
+      let content = '';
+      let mime = 'text/plain;charset=utf-8;';
+
+      if (type === 'sales_csv') {
+        const rows = getFilteredData();
+        filename = `akart_ecommerce_sales_${rows.length}.csv`;
+        mime = 'text/csv;charset=utf-8;';
+        const hdr = 'order_id,order_date,city,product_id,brand,category,model_name,colour,unit_price_inr,quantity,discount_pct,net_revenue_inr,profit_inr,order_status';
+        const body = rows.map(r => `${r.orderId},${r.date},"${r.city}",${r.productId},${r.brand},${r.category},"${r.model}","${r.colour}",${r.unitPrice},${r.qty},${r.discPct},${r.revenue},${r.profit},${r.status}`);
+        content = [hdr, ...body].join('\n');
+      } else if (type === 'catalog_csv') {
+        filename = 'akart_product_catalog_20.csv';
+        mime = 'text/csv;charset=utf-8;';
+        const hdr = 'product_id,brand,category,model_name,colour,unit_price_inr,unit_cost_inr,image_url';
+        const body = CATALOG.map(p => `${p.id},${p.brand},${p.category},"${p.model}","${p.colour}",${p.price},${p.cost},"${p.img}"`);
+        content = [hdr, ...body].join('\n');
+      } else if (type === 'python') {
+        filename = 'akart_etl_eda.py';
+        content = `import pandas as pd\n\ndf = pd.read_csv("akart_ecommerce_sales_100.csv")\ndf.drop_duplicates(subset=["order_id"], inplace=True)\ndf["order_date"] = pd.to_datetime(df["order_date"])\n\nvalid = df[df["order_status"] != "Returned"]\nrev = valid["net_revenue_inr"].sum()\nprof = df["profit_inr"].sum()\nprint(f"AKart Total Revenue: ₹{rev:,.2f}")\nprint(f"AKart Total Profit:  ₹{prof:,.2f}")\nprint(f"AKart Profit Margin: {(prof / rev) * 100:.2f}%")\n`;
+      } else if (type === 'sql') {
+        filename = 'akart_mysql_queries.sql';
+        content = `-- AKart Multi-Brand E-Commerce BI Queries\nSELECT brand, COUNT(order_id) AS orders, SUM(net_revenue_inr) AS revenue_inr, SUM(profit_inr) AS profit_inr\nFROM fact_sales\nWHERE order_status <> 'Returned'\nGROUP BY brand\nORDER BY revenue_inr DESC;\n`;
+      } else if (type === 'dax') {
+        filename = 'akart_powerbi_measures.dax';
+        content = `Total Revenue = CALCULATE(SUM(fact_sales[net_revenue_inr]), fact_sales[order_status] <> "Returned")\nTotal Profit = SUM(fact_sales[profit_inr])\nProfit Margin % = DIVIDE([Total Profit], [Total Revenue], 0)\nTotal Orders = DISTINCTCOUNT(fact_sales[order_id])\nUnits Sold = CALCULATE(SUM(fact_sales[quantity]), fact_sales[order_status] <> "Returned")\nAverage Order Value = DIVIDE([Total Revenue], CALCULATE(DISTINCTCOUNT(fact_sales[order_id]), fact_sales[order_status] <> "Returned"), 0)\nReturn Rate % = DIVIDE(CALCULATE(DISTINCTCOUNT(fact_sales[order_id]), fact_sales[order_status] = "Returned"), [Total Orders], 0)\nAvg Discount % = AVERAGE(fact_sales[discount_pct])\nRevenue Target = [Total Orders] * 74500\nRevenue Variance vs Target % = DIVIDE([Total Revenue] - [Revenue Target], [Revenue Target], 0)\nBrand Revenue Rank = RANKX(ALL(dim_products[brand]), [Total Revenue], , DESC, DENSE)\n`;
+      } else if (type === 'theme_json') {
+        filename = 'theme_dark_lime.json';
+        content = JSON.stringify({
+          name: 'AKart Obsidian & Lime BI',
+          dataColors: ['#D9EB98', '#94C973', '#7CB5EC', '#4A90A4', '#F2C811', '#F87171', '#A78BFA'],
+          background: '#0F100E',
+          foreground: '#F3F4F0',
+          tableAccent: '#D9EB98'
+        }, null, 2);
+      } else if (type === 'readme') {
+        filename = 'README.md';
+        content = `# AKart — Multi-Brand E-Commerce Sales Intelligence Dashboard\n\nEnd-to-end Business Intelligence portfolio project analyzing **100 e-commerce transactions**, **20 flagship SKUs**, **9 global brands**, and **7 Indian metro cities** in **Indian Rupees (₹)**.\n\n## Tech Stack\n- **Python & Pandas:** Synthetic dataset generation, data hygiene, and exploratory KPI auditing\n- **MySQL:** Star-schema warehouse (\`dim_products\` & \`fact_sales\`) with window-function ranking queries\n- **Power BI & DAX:** 4-page executive report with dynamic target variance measures, Smart Narrative insights, and a custom dark-obsidian & lime-sage JSON theme\n\n## Key KPIs Tracked\n- Total Revenue (₹) & Revenue Variance vs. Target %\n- Total Profit (₹) & Profit Margin %\n- Total Orders, Units Sold & Average Order Value (₹)\n- Return Rate % & Average Discount %\n`;
+      }
+
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${filename}`);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      t.classList.remove('hidden');
+      t.classList.add('flex');
+      clearTimeout(window._pbiToast);
+      window._pbiToast = setTimeout(() => {
+        t.classList.add('hidden');
+        t.classList.remove('flex');
+      }, 2400);
+    }
+
+    // Event Listeners
+    document.getElementById('pbiSearchInput').addEventListener('input', e => {
+      state.search = e.target.value;
+      document.getElementById('pbiClearSearch').classList.toggle('hidden', !state.search);
+      updateAllVisuals();
+    });
+
+    document.getElementById('pbiClearSearch').addEventListener('click', () => {
+      state.search = '';
+      document.getElementById('pbiSearchInput').value = '';
+      document.getElementById('pbiClearSearch').classList.add('hidden');
+      updateAllVisuals();
+    });
+
+    document.getElementById('toggleSlicersMobile').addEventListener('click', () => {
+      document.getElementById('pbiSlicerPane').classList.toggle('hidden');
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeDeliverablesModal();
+    });
+
+    // Boot Power BI Report
+    try {
+      renderSlicers();
+      updateAllVisuals();
+    } catch (err) {
+      console.error('Power BI initialization error:', err);
+    }
+  </script>
+</body>
+</html>
